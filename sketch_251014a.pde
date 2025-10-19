@@ -15,49 +15,82 @@ void draw() {
   noFill();
 
   for (ArrayList<PVector> strokePts : strokes) {
-    beginShape();//Start the line
+    beginShape();
     for (PVector p : strokePts) {
       vertex(p.x, p.y);
     }
     endShape();//end it
   }
 
-  fill(0);
-  text("Drag to draw | press 'S' to save | Press 'L' to load | Press 'R' to reset", 10, height - 20);
+  fill(0,0,0);
+  text("Drag to draw | Press 'S' to save | Press 'L' to load | Press 'R' to reset", 10, height - 20);
 }
 
 void mousePressed() {
-  // New line
+  //New line
   currentStroke = new ArrayList<PVector>();
   strokes.add(currentStroke);
 }
 
 void mouseDragged() {
-  // draw
+  //draw
   if (currentStroke != null) {
     currentStroke.add(new PVector(mouseX, mouseY));
   }
 }
 
 void keyPressed() {
-  if (key == 's') saveCSV();
+  if (key == 's') saveJSONFile();
   else if (key == 'r') resetCanvas();
-  else if (key == 'l') loadCSV();
+  else if (key == 'l') loadJSONFile();
 }
 
-void saveCSV() {
-  PrintWriter output = createWriter("canvas_save.csv");
-  output.println("stroke,x,y");
-  int strokeIndex = 0;
+void saveJSONFile() {
+  JSONObject root = new JSONObject();
+  JSONArray strokesArray = new JSONArray();
+
   for (ArrayList<PVector> strokePts : strokes) {
+    JSONArray strokeArray = new JSONArray();
     for (PVector p : strokePts) {
-      output.println(strokeIndex + "," + p.x + "," + p.y);
+      JSONObject point = new JSONObject();
+      point.setFloat("x", p.x);
+      point.setFloat("y", p.y);
+      strokeArray.append(point);
     }
-    strokeIndex++;
+    strokesArray.append(strokeArray);
   }
-  output.flush();
-  output.close();
-  println("Saved to mouse_data.csv");
+
+  root.setJSONArray("strokes", strokesArray);
+  saveJSONObject(root, "canvas_save.json");
+  println("Saved to canvas_save.json");
+}
+
+void loadJSONFile() {
+  try {
+    JSONObject fileSave = loadJSONObject("canvas_save.json");
+    JSONArray strokesArray = fileSave.getJSONArray("strokes");
+
+    strokes.clear();
+
+    for (int i = 0; i < strokesArray.size(); i++) {
+      JSONArray strokeArray = strokesArray.getJSONArray(i);
+      ArrayList<PVector> strokePts = new ArrayList<PVector>();
+
+      for (int j = 0; j < strokeArray.size(); j++) {
+        JSONObject point = strokeArray.getJSONObject(j);
+        float x = point.getFloat("x");
+        float y = point.getFloat("y");
+        strokePts.add(new PVector(x, y));
+      }
+
+      strokes.add(strokePts);
+    }
+
+    println("Loaded from canvas_save.json");
+  } 
+  catch (Exception e) {
+    println("Error loading JSON: " + e);
+  }
 }
 
 void resetCanvas() {
@@ -65,31 +98,3 @@ void resetCanvas() {
   background(255);
   println("Canvas and data reset.");
 }
-
-void loadCSV() { 
-  try { 
-  BufferedReader reader = createReader("mouse_data.csv"); 
-    strokes.clear(); 
-    String line = reader.readLine(); 
-    int currentIndex = -1; 
-  
-  ArrayList<PVector> currentStroke = null; 
-    while ((line = reader.readLine()) != null) { String[] values = split(line, ',');
-    if (values.length == 3) { int strokeIndex = int(values[0]); 
-    float x = float(values[1]); 
-    float y = float(values[2]);
-
-    if (strokeIndex != currentIndex) { currentStroke = new ArrayList<PVector>(); 
-    strokes.add(currentStroke); currentIndex = strokeIndex;
- } 
-  
-  currentStroke.add(new PVector(x, y)); 
-  }
-} reader.close(); 
-
-  println("Loaded from mouse_data.csv"); 
-
-    } catch (Exception e) { println("Error loading CSV: " + e);
-  } 
-}
-
